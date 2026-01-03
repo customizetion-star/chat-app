@@ -1,0 +1,8 @@
+{
+  "name": "chat-app",
+  "buildpacks": [
+    {
+      "url": "heroku/nodejs"
+    }
+  ]
+}

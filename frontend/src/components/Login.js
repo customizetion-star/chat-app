@@ -1,59 +1,73 @@
 import React, { useState } from 'react';
+import axios from 'axios';
+import API_BASE_URL from '../config';
+import '../styles/Auth.css';
 
-function Login({ onLogin }) {
-  const [username, setUsername] = useState('');
-  const [email, setEmail] = useState('');
-  const [isSignup, setIsSignup] = useState(false);
+const Login = ({ onSuccess }) => {
+  const [formData, setFormData] = useState({
+    email: '',
+    password: '',
+  });
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value,
+    });
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (username && email) {
-      onLogin({
-        id: Date.now(),
-        username,
-        email
-      });
+    setError('');
+    setLoading(true);
+
+    try {
+      const response = await axios.post(`${API_BASE_URL}/api/auth/login`, formData);
+      localStorage.setItem('token', response.data.token);
+      localStorage.setItem('user', JSON.stringify(response.data.user));
+      onSuccess(response.data.user);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Login failed');
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="login-container">
-      <div className="login-card">
-        <h1>{isSignup ? 'Sign Up' : 'Login'}</h1>
+    <div className="auth-container">
+      <div className="auth-box">
+        <h2>Login</h2>
+        {error && <div className="error-message">{error}</div>}
         <form onSubmit={handleSubmit}>
-          <input
-            type="text"
-            placeholder="Username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            required
-          />
-          <input
-            type="email"
-            placeholder="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-          {isSignup && (
+          <div className="form-group">
+            <label>Email</label>
             <input
-              type="password"
-              placeholder="Password"
+              type="email"
+              name="email"
+              value={formData.email}
+              onChange={handleChange}
               required
             />
-          )}
-          <button type="submit">
-            {isSignup ? 'Create Account' : 'Login'}
+          </div>
+          <div className="form-group">
+            <label>Password</label>
+            <input
+              type="password"
+              name="password"
+              value={formData.password}
+              onChange={handleChange}
+              required
+            />
+          </div>
+          <button type="submit" disabled={loading}>
+            {loading ? 'Logging in...' : 'Login'}
           </button>
         </form>
-        <p onClick={() => setIsSignup(!isSignup)} className="toggle-auth">
-          {isSignup
-            ? 'Already have an account? Login'
-            : "Don't have an account? Sign up"}
-        </p>
       </div>
     </div>
   );
-}
+};
 
 export default Login;

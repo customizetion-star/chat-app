@@ -1,241 +1,189 @@
-# Chat Room Application
+# Chat App with Rooms and User Authentication
 
-A real-time chat application with rooms, user authentication, voice/video calls, and screen sharing built with Node.js, Express, Socket.IO, React, and WebRTC.
+A real-time chat application built with React, Node.js/Express, MongoDB, and Socket.IO.
 
 ## Features
 
-- **User Authentication**: Sign up and login functionality
-- **Chat Rooms**: Create and join multiple chat rooms
-- **Real-time Messaging**: Send and receive messages instantly
-- **Voice & Video Calls**: Make 1-on-1 or group calls using WebRTC
-- **Screen Sharing**: Share your screen during calls
-- **Auto Room Cleanup**: Rooms are automatically deleted after 1 day of inactivity
-- **Member Management**: See who's in the room and their status
+✅ User Registration and Login
+✅ Create and Join Chat Rooms
+✅ Real-time Messaging with WebSocket
+✅ User-friendly Interface
+✅ JWT-based Authentication
+
+## Tech Stack
+
+### Backend
+- **Node.js** - Runtime environment
+- **Express.js** - Web framework
+- **MongoDB** - Database
+- **Socket.IO** - Real-time communication
+- **JWT** - Authentication
+- **Bcrypt** - Password hashing
+
+### Frontend
+- **React** - UI framework
+- **Socket.IO Client** - Real-time client
+- **Axios** - HTTP client
 
 ## Project Structure
 
 ```
 projectel/
 ├── backend/
+│   ├── models/
+│   │   ├── User.js
+│   │   ├── Room.js
+│   │   └── Message.js
+│   ├── routes/
+│   │   ├── auth.js
+│   │   └── rooms.js
+│   ├── middleware/
+│   │   └── auth.js
 │   ├── server.js
 │   ├── package.json
 │   └── .env.example
 └── frontend/
+    ├── src/
+    │   ├── components/
+    │   │   ├── Login.js
+    │   │   ├── Register.js
+    │   │   ├── RoomList.js
+    │   │   └── ChatRoom.js
+    │   ├── styles/
+    │   │   ├── Auth.css
+    │   │   ├── RoomList.css
+    │   │   └── ChatRoom.css
+    │   ├── App.js
+    │   ├── App.css
+    │   ├── index.js
+    │   └── index.css
     ├── public/
     │   └── index.html
-    ├── src/
-    │   ├── App.js
-    │   ├── index.js
-    │   ├── index.css
-    │   └── components/
-    │       ├── Login.js
-    │       ├── ChatRoom.js
-    │       └── RoomsList.js
     └── package.json
 ```
 
 ## Installation & Setup
 
+### Prerequisites
+- Node.js (v14 or higher)
+- MongoDB (local or cloud instance)
+- npm or yarn
+
 ### Backend Setup
 
-1. Navigate to the backend directory:
-```bash
-cd backend
-```
+1. **Navigate to backend directory:**
+   ```bash
+   cd backend
+   ```
 
-2. Install dependencies:
-```bash
-npm install
-```
+2. **Install dependencies:**
+   ```bash
+   npm install
+   ```
 
-3. Create a `.env` file (copy from `.env.example`):
-```bash
-cp .env.example .env
-```
+3. **Create `.env` file:**
+   ```bash
+   cp .env.example .env
+   ```
 
-4. Update `.env` with your configuration:
-```
-PORT=5000
-MONGODB_URI=mongodb://localhost:27017/chat-app
-JWT_SECRET=your-secret-key-here
-NODE_ENV=development
-FRONTEND_URL=http://localhost:3000
-```
+4. **Update `.env` with your configuration:**
+   ```
+   MONGODB_URI=mongodb://localhost:27017/chatapp
+   JWT_SECRET=your_secure_jwt_secret_here
+   PORT=5000
+   NODE_ENV=development
+   ```
 
-5. Start the server:
-```bash
-npm start
-```
-
-For development with auto-reload:
-```bash
-npm run dev
-```
+5. **Start the backend server:**
+   ```bash
+   npm start
+   ```
+   For development with auto-reload:
+   ```bash
+   npm run dev
+   ```
 
 ### Frontend Setup
 
-1. Navigate to the frontend directory:
-```bash
-cd frontend
-```
+1. **Navigate to frontend directory:**
+   ```bash
+   cd frontend
+   ```
 
-2. Install dependencies:
-```bash
-npm install
-```
+2. **Install dependencies:**
+   ```bash
+   npm install
+   ```
 
-3. Start the development server:
-```bash
-npm start
-```
+3. **Start the development server:**
+   ```bash
+   npm start
+   ```
 
-The app will open at `http://localhost:3000`
+The frontend will open at `http://localhost:3000`
 
 ## Usage
 
-1. **Login/Sign Up**: Create an account or login with your credentials
-2. **Join a Room**: Select an existing room or create a new one
-3. **Chat**: Send messages to all members in the room
-4. **Make a Call**: Click the "Call" button next to a member's name
-5. **Share Screen**: During a call, use the "Share Screen" button to share your screen
-6. **Leave Room**: Click "Leave Room" to exit
+1. **Register/Sign Up:** Create a new account with username, email, and password
+2. **Login:** Sign in with your email and password
+3. **Create Rooms:** Enter room name and description, then click "Create Room"
+4. **Join Rooms:** Click "Join Room" to enter a chat room
+5. **Send Messages:** Type your message and press send to chat in real-time
 
-## Deployment to Render
+## API Endpoints
 
-### Prerequisites
-- GitHub account with the repository (github username: customizetion-star)
-- GitHub personal access token
+### Authentication
+- `POST /api/auth/register` - Register new user
+- `POST /api/auth/login` - Login user
+- `GET /api/auth/me` - Get current user profile
 
-### Getting Your GitHub Token
+### Rooms
+- `POST /api/rooms` - Create a new room
+- `GET /api/rooms` - Get all rooms
+- `GET /api/rooms/:roomId` - Get room details
+- `POST /api/rooms/:roomId/join` - Join a room
+- `GET /api/rooms/:roomId/messages` - Get room messages
 
-1. Go to [GitHub Settings → Developer settings → Personal access tokens](https://github.com/settings/tokens)
-2. Click "Generate new token"
-3. Select scopes:
-   - `repo` (full control of private repositories)
-   - `read:user` (read user profile data)
-4. Click "Generate token"
-5. **Copy and save the token** (you won't be able to see it again)
+## WebSocket Events
 
-### Deploy Backend to Render
+### Client → Server
+- `userLogin` - User logs in
+- `joinRoom` - User joins a room
+- `sendMessage` - User sends a message
+- `leaveRoom` - User leaves a room
 
-1. Push your code to GitHub:
-```bash
-git push origin main
-```
-
-2. Go to [render.com](https://render.com)
-3. Click "New +" → "Web Service"
-4. Connect your GitHub repository
-5. Select the repository: `customizetion-star/projectel`
-6. Configure the service:
-   - **Name**: `chat-app-backend`
-   - **Root Directory**: `backend`
-   - **Build Command**: `npm install`
-   - **Start Command**: `node server.js`
-   - **Environment**: Select "Node"
-7. Add environment variables:
-   - `PORT`: `5000`
-   - `MONGODB_URI`: Your MongoDB connection string
-   - `JWT_SECRET`: Your secret key
-   - `NODE_ENV`: `production`
-   - `FRONTEND_URL`: Your Render frontend URL (add this later)
-8. Click "Create Web Service"
-
-### Deploy Frontend to Render
-
-1. Go to [render.com](https://render.com)
-2. Click "New +" → "Static Site"
-3. Connect your GitHub repository
-4. Configure the service:
-   - **Name**: `chat-app-frontend`
-   - **Root Directory**: `frontend`
-   - **Build Command**: `npm install && npm run build`
-   - **Publish Directory**: `build`
-5. Click "Create Static Site"
-
-### Update Environment Variables
-
-After deployment:
-1. Go to backend service settings
-2. Update `FRONTEND_URL` with your Render frontend URL
-3. Redeploy the backend
+### Server → Client
+- `receiveMessage` - New message received
+- `userJoined` - User joined the room
+- `userLeft` - User left the room
 
 ## Environment Variables
 
-### Backend (.env)
+Backend `.env` file should contain:
 ```
+MONGODB_URI=<your_mongodb_connection_string>
+JWT_SECRET=<your_jwt_secret_key>
 PORT=5000
-MONGODB_URI=mongodb://localhost:27017/chat-app
-JWT_SECRET=your-secret-key-here-change-in-production
 NODE_ENV=development
-FRONTEND_URL=http://localhost:3000
 ```
 
-### Frontend (Create .env in frontend root)
-```
-REACT_APP_API_URL=http://localhost:5000
-```
+## Notes
 
-## Technology Stack
+- Ensure MongoDB is running before starting the backend
+- Frontend proxy is set to `http://localhost:5000` in package.json
+- JWT tokens are stored in localStorage on the client
+- Socket.IO connection is automatically established when user logs in
 
-### Backend
-- **Node.js** - Runtime environment
-- **Express.js** - Web framework
-- **Socket.IO** - Real-time bidirectional communication
-- **WebRTC** - Peer-to-peer video/audio/screen sharing
-- **JWT** - User authentication
-- **MongoDB** - Database (optional)
+## Future Enhancements
 
-### Frontend
-- **React** - UI library
-- **Socket.IO Client** - Real-time client communication
-- **Simple Peer** - WebRTC wrapper
-- **CSS3** - Styling
-
-## Features in Detail
-
-### Real-time Chat
-- Send and receive messages instantly
-- See who's typing (can be added)
-- Message persistence within session
-
-### Voice & Video Calls
-- 1-on-1 calls between users
-- Group call capability
-- High-quality audio and video
-
-### Screen Sharing
-- Share your entire screen or specific application
-- Real-time screen synchronization
-- Stop sharing anytime
-
-### Room Management
-- Auto-cleanup after 1 day of inactivity
-- Member list with status
-- Room creation and joining
-
-## Troubleshooting
-
-### Can't connect to backend
-- Ensure backend is running on port 5000
-- Check CORS settings in backend
-- Verify `FRONTEND_URL` in `.env`
-
-### Video/Audio not working
-- Allow browser permissions for camera/microphone
-- Check if WebRTC is supported in your browser
-- Verify network connection
-
-### Screen sharing not working
-- Screen sharing requires HTTPS in production
-- Use Chrome, Firefox, Edge, or Safari
-- Grant screen sharing permissions when prompted
-
-## Contributing
-Feel free to fork and create pull requests for any improvements.
+- Private messaging between users
+- Room permissions and roles
+- Message search functionality
+- User profiles and avatars
+- Notifications
+- Message reactions and emojis
+- File sharing
 
 ## License
-ISC
 
-## Author
-customizetion-star
+MIT

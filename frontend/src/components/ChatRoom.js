@@ -1,266 +1,140 @@
 import React, { useState, useEffect, useRef } from 'react';
 import io from 'socket.io-client';
-import SimplePeer from 'simple-peer';
+import axios from 'axios';
+import API_BASE_URL from '../config';
+import '../styles/ChatRoom.css';
 
-const SOCKET_URL = 'http://localhost:5000';
-
-function ChatRoom({ user, room, onLeaveRoom }) {
-  const [socket, setSocket] = useState(null);
+const ChatRoom = ({ roomId, currentUser, onBack }) => {
   const [messages, setMessages] = useState([]);
-  const [messageInput, setMessageInput] = useState('');
-  const [members, setMembers] = useState([]);
-  const [inCall, setInCall] = useState(false);
-  const [screenSharing, setScreenSharing] = useState(false);
-  const [peers, setPeers] = useState({});
-
-  const localVideoRef = useRef();
-  const screenVideoRef = useRef();
-  const peersRef = useRef({});
+  const [newMessage, setNewMessage] = useState('');
+  const [roomInfo, setRoomInfo] = useState(null);
+  const socketRef = useRef(null);
+  const messagesEndRef = useRef(null);
 
   useEffect(() => {
-    const newSocket = io(SOCKET_URL);
+    if (!roomId) return;
 
-    newSocket.emit('user-auth', {
-      username: user.username,
-      email: user.email
+    // Fetch room info and messages
+    fetchRoomData();
+
+    // Initialize Socket.IO connection
+    socketRef.current = io(API_BASE_URL, {
+      auth: {
+        token: localStorage.getItem('token'),
+      },
     });
 
-    newSocket.emit('join-room', {
-      roomId: room.id || Date.now(),
-      roomName: room.name || 'New Room',
-      username: user.username
+    socketRef.current.emit('userLogin', currentUser.id);
+    socketRef.current.emit('joinRoom', { roomId, userId: currentUser.id });
+
+    socketRef.current.on('receiveMessage', (message) => {
+      setMessages((prev) => [...prev, message]);
+      scrollToBottom();
     });
 
-    newSocket.on('receive-message', (msg) => {
-      setMessages(prev => [...prev, msg]);
+    socketRef.current.on('userJoined', (data) => {
+      console.log(data.message, data.userId);
     });
 
-    newSocket.on('user-joined', (data) => {
-      setMembers(data.members);
+    socketRef.current.on('userLeft', (data) => {
+      console.log(data.message, data.userId);
     });
-
-    newSocket.on('user-left', (data) => {
-      setMembers(data.members);
-    });
-
-    newSocket.on('incoming-call', async (data) => {
-      const { callerId, offer } = data;
-      const answer = await createAnswer(offer);
-      newSocket.emit('answer-call', { callerId, answer });
-    });
-
-    newSocket.on('call-answered', async (data) => {
-      const { answererId, answer } = data;
-      if (peersRef.current[answererId]) {
-        peersRef.current[answererId].signal(answer);
-      }
-    });
-
-    newSocket.on('ice-candidate', (data) => {
-      const { senderId, candidate } = data;
-      if (peersRef.current[senderId]) {
-        peersRef.current[senderId].addIceCandidate(candidate);
-      }
-    });
-
-    newSocket.on('screen-share-started', (data) => {
-      console.log(`${data.username} started sharing screen`);
-    });
-
-    newSocket.on('screen-share-stopped', (data) => {
-      console.log(`User stopped sharing screen`);
-    });
-
-    setSocket(newSocket);
 
     return () => {
-      newSocket.disconnect();
+      if (socketRef.current) {
+        socketRef.current.emit('leaveRoom', { roomId, userId: currentUser.id });
+        socketRef.current.disconnect();
+      }
     };
-  }, [user, room]);
+  }, [roomId, currentUser]);
 
-  const startCall = async (targetUserId) => {
+  const fetchRoomData = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-        video: true
+      const token = localStorage.getItem('token');
+      const roomResponse = await axios.get(`${API_BASE_URL}/api/rooms/${roomId}`, {
+        headers: { Authorization: `Bearer ${token}` },
       });
+      setRoomInfo(roomResponse.data);
 
-      if (localVideoRef.current) {
-        localVideoRef.current.srcObject = stream;
-      }
-
-      const peer = new SimplePeer({
-        initiator: true,
-        trickle: true,
-        stream
-      });
-
-      peer.on('signal', (data) => {
-        if (data.type === 'offer') {
-          socket.emit('initiate-call', {
-            roomId: room.id,
-            targetUserId,
-            offer: data
-          });
-        } else if (data.type === 'candidate') {
-          socket.emit('ice-candidate', {
-            targetUserId,
-            candidate: data
-          });
-        }
-      });
-
-      peer.on('connect', () => {
-        setInCall(true);
-      });
-
-      peersRef.current[targetUserId] = peer;
-      setPeers(prev => ({ ...prev, [targetUserId]: peer }));
-    } catch (error) {
-      console.error('Error starting call:', error);
+      const messagesResponse = await axios.get(
+        `${API_BASE_URL}/api/rooms/${roomId}/messages`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setMessages(messagesResponse.data);
+      scrollToBottom();
+    } catch (err) {
+      console.error('Error fetching room data:', err);
     }
   };
 
-  const createAnswer = async (offer) => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-        video: true
-      });
-
-      if (localVideoRef.current) {
-        localVideoRef.current.srcObject = stream;
-      }
-
-      const peer = new SimplePeer({
-        initiator: false,
-        trickle: true,
-        stream
-      });
-
-      peer.signal(offer);
-
-      return new Promise((resolve) => {
-        peer.on('signal', (data) => {
-          if (data.type === 'answer') {
-            resolve(data);
-          } else if (data.type === 'candidate') {
-            socket.emit('ice-candidate', {
-              targetUserId: offer.from,
-              candidate: data
-            });
-          }
-        });
-      });
-    } catch (error) {
-      console.error('Error creating answer:', error);
-    }
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const startScreenShare = async () => {
-    try {
-      const screenStream = await navigator.mediaDevices.getDisplayMedia({
-        video: { cursor: 'always' }
-      });
+  const handleSendMessage = (e) => {
+    e.preventDefault();
 
-      if (screenVideoRef.current) {
-        screenVideoRef.current.srcObject = screenStream;
-      }
+    if (!newMessage.trim()) return;
 
-      setScreenSharing(true);
-      socket.emit('screen-share-start', { roomId: room.id });
+    socketRef.current.emit('sendMessage', {
+      content: newMessage,
+      roomId,
+      userId: currentUser.id,
+    });
 
-      screenStream.getTracks()[0].onended = () => {
-        setScreenSharing(false);
-        socket.emit('screen-share-stop', { roomId: room.id });
-      };
-    } catch (error) {
-      console.error('Error sharing screen:', error);
-    }
-  };
-
-  const sendMessage = () => {
-    if (messageInput.trim() && socket) {
-      socket.emit('send-message', {
-        roomId: room.id,
-        message: messageInput,
-        username: user.username
-      });
-      setMessageInput('');
-    }
+    setNewMessage('');
   };
 
   return (
-    <div className="chat-room">
-      <div className="room-header">
-        <h2>{room.name || 'Chat Room'}</h2>
-        <button onClick={onLeaveRoom} className="leave-btn">Leave Room</button>
+    <div className="chat-room-container">
+      <div className="chat-header">
+        <button onClick={onBack} className="back-button">
+          ← Back
+        </button>
+        <h2>{roomInfo?.name}</h2>
+        <div className="room-members">
+          {roomInfo?.members?.length || 0} members
+        </div>
       </div>
 
-      <div className="room-content">
-        <div className="members-panel">
-          <h3>Members ({members.length})</h3>
-          <ul>
-            {members.map(member => (
-              <li key={member.userId}>
-                {member.username}
-                <button onClick={() => startCall(member.userId)} className="call-btn">
-                  Call
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="messages-panel">
-          <div className="messages">
-            {messages.map(msg => (
-              <div key={msg.id} className="message">
-                <strong>{msg.username}:</strong> {msg.message}
+      <div className="messages-container">
+        {messages.length === 0 ? (
+          <p className="no-messages">No messages yet. Start the conversation!</p>
+        ) : (
+          messages.map((message, index) => (
+            <div
+              key={index}
+              className={`message ${
+                message.sender._id === currentUser.id ? 'own-message' : ''
+              }`}
+            >
+              <div className="message-sender">
+                {message.sender.username}
               </div>
-            ))}
-          </div>
-          <div className="message-input">
-            <input
-              type="text"
-              value={messageInput}
-              onChange={(e) => setMessageInput(e.target.value)}
-              onKeyPress={(e) => e.key === 'Enter' && sendMessage()}
-              placeholder="Type a message..."
-            />
-            <button onClick={sendMessage}>Send</button>
-          </div>
-        </div>
-
-        <div className="media-panel">
-          {inCall && (
-            <div className="video-container">
-              <video
-                ref={localVideoRef}
-                autoPlay
-                muted
-                className="video-stream"
-              />
+              <div className="message-content">{message.content}</div>
+              <div className="message-time">
+                {new Date(message.createdAt).toLocaleTimeString()}
+              </div>
             </div>
-          )}
-          {screenSharing && (
-            <div className="screen-container">
-              <video
-                ref={screenVideoRef}
-                autoPlay
-                className="screen-stream"
-              />
-            </div>
-          )}
-          <div className="control-buttons">
-            <button onClick={startScreenShare} className="control-btn">
-              {screenSharing ? 'Stop Sharing' : 'Share Screen'}
-            </button>
-          </div>
-        </div>
+          ))
+        )}
+        <div ref={messagesEndRef} />
       </div>
+
+      <form onSubmit={handleSendMessage} className="message-form">
+        <input
+          type="text"
+          value={newMessage}
+          onChange={(e) => setNewMessage(e.target.value)}
+          placeholder="Type a message..."
+          className="message-input"
+        />
+        <button type="submit" className="send-button">
+          Send
+        </button>
+      </form>
     </div>
   );
-}
+};
 
 export default ChatRoom;
